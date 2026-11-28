@@ -52,7 +52,7 @@
         <p class="auth-sub">We’ll email you a one-time sign-in link. No password needed.</p>
         <form class="auth-form" id="signin-form" novalidate>
           <label class="sr" for="signin-email">Work email</label>
-          <input class="input input-lg" id="signin-email" name="email" type="email" autocomplete="email"
+          <input class="input input-lg" id="signin-email" aria-describedby="signin-err" name="email" type="email" autocomplete="email"
                  inputmode="email" placeholder="you@volopay.co" required>
           <p class="field-err" id="signin-err" role="alert" hidden></p>
           <button class="btn btn-block" type="submit" id="signin-btn">Send sign-in link</button>
@@ -121,7 +121,7 @@
 
         <h2 class="h3">Guests</h2>
         <div class="tiles">
-          <div class="tile"><p class="tile-num" id="st-registered">–</p><p class="tile-label">Registered</p></div>
+          <div class="tile" id="tile-pending"><p class="tile-num" id="st-pending">–</p><p class="tile-label">Pending approval</p></div>
           <div class="tile"><p class="tile-num" id="st-confirmed">–</p><p class="tile-label">Confirmed</p></div>
           <div class="tile"><p class="tile-num" id="st-waitlisted">–</p><p class="tile-label">Waitlisted</p></div>
           <div class="tile"><p class="tile-num" id="st-declined">–</p><p class="tile-label">Declined</p></div>
@@ -146,9 +146,10 @@
           </div>
           <div>
             <h2 class="h3">Email</h2>
-            <div class="tiles tiles-2c">
-              <div class="tile"><p class="tile-num" id="st-mail-pending">–</p><p class="tile-label">Pending</p></div>
+            <div class="tiles tiles-3">
+              <div class="tile"><p class="tile-num" id="st-mail-pending">–</p><p class="tile-label">Queued</p></div>
               <div class="tile" id="tile-mail-failed"><p class="tile-num" id="st-mail-failed">–</p><p class="tile-label">Failed</p></div>
+              <div class="tile" id="tile-reminders"><p class="tile-num" id="st-rem-sent">–</p><p class="tile-label">Reminders sent</p><p class="tile-sub" id="st-rem-note"></p></div>
             </div>
           </div>
         </div>
@@ -172,12 +173,12 @@
             <legend class="group-h">Basics</legend>
             <div class="field">
               <label class="label" for="f-name">Event name</label>
-              <input class="input" id="f-name" name="name" type="text" maxlength="120" required>
+              <input class="input" id="f-name" aria-describedby="err-name" name="name" type="text" maxlength="120" required>
               <p class="field-err" id="err-name" hidden></p>
             </div>
             <div class="field">
               <label class="label" for="f-tagline">Tagline</label>
-              <input class="input" id="f-tagline" name="tagline" type="text" maxlength="200">
+              <input class="input" id="f-tagline" aria-describedby="err-tagline" name="tagline" type="text" maxlength="200">
               <p class="field-err" id="err-tagline" hidden></p>
             </div>
             <div class="field">
@@ -186,7 +187,7 @@
                 <span class="count" id="desc-count" aria-live="polite">0 / 4000</span>
               </div>
               <textarea class="input textarea" id="f-description" name="description" rows="8" maxlength="4000"
-                        aria-describedby="desc-hint"></textarea>
+                        aria-describedby="desc-hint err-description"></textarea>
               <p class="hint" id="desc-hint">Plain text. Leave a blank line between paragraphs.</p>
               <p class="field-err" id="err-description" hidden></p>
             </div>
@@ -197,12 +198,12 @@
             <div class="row">
               <div class="field">
                 <label class="label" for="f-starts_at">Starts</label>
-                <input class="input" id="f-starts_at" name="starts_at" type="datetime-local" step="60" required>
+                <input class="input" id="f-starts_at" aria-describedby="err-starts_at" name="starts_at" type="datetime-local" step="60" required>
                 <p class="field-err" id="err-starts_at" hidden></p>
               </div>
               <div class="field">
                 <label class="label" for="f-ends_at">Ends</label>
-                <input class="input" id="f-ends_at" name="ends_at" type="datetime-local" step="60">
+                <input class="input" id="f-ends_at" aria-describedby="err-ends_at" name="ends_at" type="datetime-local" step="60">
                 <p class="field-err" id="err-ends_at" hidden></p>
               </div>
             </div>
@@ -214,23 +215,23 @@
             <div class="row">
               <div class="field">
                 <label class="label" for="f-venue">Venue name</label>
-                <input class="input" id="f-venue" name="venue" type="text" maxlength="200" required>
+                <input class="input" id="f-venue" aria-describedby="err-venue" name="venue" type="text" maxlength="200" required>
                 <p class="field-err" id="err-venue" hidden></p>
               </div>
               <div class="field">
                 <label class="label" for="f-city">City</label>
-                <input class="input" id="f-city" name="city" type="text" maxlength="120" required>
+                <input class="input" id="f-city" aria-describedby="err-city" name="city" type="text" maxlength="120" required>
                 <p class="field-err" id="err-city" hidden></p>
               </div>
             </div>
             <div class="field">
               <label class="label" for="f-venue_address">Address</label>
-              <input class="input" id="f-venue_address" name="venue_address" type="text" maxlength="500" autocomplete="off">
+              <input class="input" id="f-venue_address" aria-describedby="err-venue_address" name="venue_address" type="text" maxlength="500" autocomplete="off">
               <p class="field-err" id="err-venue_address" hidden></p>
             </div>
             <div class="field">
               <label class="label" for="f-map_url">Map link</label>
-              <input class="input" id="f-map_url" name="map_url" type="url" maxlength="1000" placeholder="https://maps.app.goo.gl/…" inputmode="url">
+              <input class="input" id="f-map_url" aria-describedby="err-map_url" name="map_url" type="url" maxlength="1000" placeholder="https://maps.app.goo.gl/…" inputmode="url">
               <p class="field-err" id="err-map_url" hidden></p>
             </div>
           </fieldset>
@@ -240,13 +241,13 @@
             <div class="row">
               <div class="field">
                 <label class="label" for="f-dress_code">Dress code</label>
-                <input class="input" id="f-dress_code" name="dress_code" type="text" maxlength="120">
+                <input class="input" id="f-dress_code" aria-describedby="err-dress_code" name="dress_code" type="text" maxlength="120">
                 <p class="field-err" id="err-dress_code" hidden></p>
               </div>
               <div class="field">
                 <label class="label" for="f-capacity">Capacity</label>
                 <input class="input" id="f-capacity" name="capacity" type="number" min="0" max="100000" step="1"
-                       inputmode="numeric" placeholder="No limit" aria-describedby="cap-hint">
+                       inputmode="numeric" placeholder="No limit" aria-describedby="cap-hint err-capacity">
                 <p class="hint" id="cap-hint">Leave blank for no limit. Past the limit, new guests are waitlisted.</p>
                 <p class="field-err" id="err-capacity" hidden></p>
               </div>
@@ -265,12 +266,12 @@
             <div class="row">
               <div class="field">
                 <label class="label" for="f-contact_email">Email</label>
-                <input class="input" id="f-contact_email" name="contact_email" type="email" maxlength="254" inputmode="email">
+                <input class="input" id="f-contact_email" aria-describedby="err-contact_email" name="contact_email" type="email" maxlength="254" inputmode="email">
                 <p class="field-err" id="err-contact_email" hidden></p>
               </div>
               <div class="field">
                 <label class="label" for="f-contact_phone">Phone</label>
-                <input class="input" id="f-contact_phone" name="contact_phone" type="tel" maxlength="32" inputmode="tel">
+                <input class="input" id="f-contact_phone" aria-describedby="err-contact_phone" name="contact_phone" type="tel" maxlength="32" inputmode="tel">
                 <p class="field-err" id="err-contact_phone" hidden></p>
               </div>
             </div>
@@ -307,10 +308,14 @@
           </div>
           <div class="seg" role="group" aria-label="Filter by status" id="guest-filter">
             <button type="button" class="seg-b" aria-pressed="true" data-status="">All</button>
-            <button type="button" class="seg-b" aria-pressed="false" data-status="registered">Registered</button>
+            <button type="button" class="seg-b" aria-pressed="false" data-status="registered">Pending</button>
             <button type="button" class="seg-b" aria-pressed="false" data-status="confirmed">Confirmed</button>
             <button type="button" class="seg-b" aria-pressed="false" data-status="waitlisted">Waitlist</button>
             <button type="button" class="seg-b" aria-pressed="false" data-status="declined">Declined</button>
+          </div>
+          <div class="bulk" id="bulk">
+            <span class="bulk-count" id="bulk-count" aria-live="polite">None selected</span>
+            <button class="btn btn-sm" type="button" id="approve-btn" disabled>Approve selected</button>
           </div>
         </div>
         <p class="toast" id="guest-toast" role="status" aria-live="polite" hidden></p>
@@ -348,5 +353,24 @@
       </section>
     </div>
   </main>
+
+  <!-- ============================================================ confirm dialog (status change / bulk approve) -->
+  <dialog class="dlg" id="status-dlg" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
+    <form class="dlg-in" id="dlg-form" method="dialog">
+      <h2 class="dlg-h" id="dlg-title">Change status?</h2>
+      <p class="dlg-p" id="dlg-desc"></p>
+      <div class="dlg-notify" id="dlg-notify-row">
+        <label class="dlg-check" for="dlg-notify">
+          <input type="checkbox" id="dlg-notify" checked aria-describedby="dlg-notify-hint">
+          <span>Send email</span>
+        </label>
+        <p class="hint" id="dlg-notify-hint"></p>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn btn-ghost" type="button" id="dlg-cancel">Cancel</button>
+        <button class="btn" type="submit" id="dlg-ok">Confirm</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -1,4 +1,9 @@
-/* The CFO Dinner · admin panel (CONTRACT-v3).
+/* The CFO Dinner · admin panel (CONTRACT-v3 + v4 approval flow).
+ *
+ * v4: a status change opens a confirm dialog with a "Send email" checkbox (default on) and calls
+ * admin_set_registration_status(p_id, p_status, p_notify); row checkboxes + "Approve selected" call
+ * admin_bulk_set_status. The dialog is a native <dialog> (showModal: inert background, Esc closes)
+ * with an explicit Tab focus trap and focus returned to the control that opened it.
  *
  * Auth: Supabase Auth magic link (supabase-js v2 from jsDelivr), then admin_* RPCs over
  * PostgREST with the session's access token. All text is inserted with textContent.
@@ -29,7 +34,17 @@
   var TEST_EMAIL = (!DEMO && IS_LOCAL_API && typeof window.__ADMIN_TEST_EMAIL__ === 'string' &&
                     window.__ADMIN_TEST_EMAIL__) ? window.__ADMIN_TEST_EMAIL__ : null;
   var STATUSES = ['registered', 'confirmed', 'waitlisted', 'declined'];
-  var STATUS_LABEL = { registered: 'Registered', confirmed: 'Confirmed', waitlisted: 'Waitlist', declined: 'Declined' };
+  // "registered" means awaiting approval since v4, so the panel calls it Pending.
+  var STATUS_LABEL = { registered: 'Pending', confirmed: 'Confirmed', waitlisted: 'Waitlist', declined: 'Declined' };
+  // What each status change emails the guest (CONTRACT-v4); registered sends nothing.
+  var STATUS_EMAIL = {
+    confirmed: 'We’ll email them their seat confirmation with a calendar invite.',
+    waitlisted: 'We’ll email them that they’re on the waitlist.',
+    declined: 'We’ll email them a short, polite note that we couldn’t fit them in.'
+  };
+  var EMAIL_LABEL = { confirmation: 'Request received', approved: 'Seat confirmed', waitlisted: 'Waitlist',
+    declined: 'Declined', reminder: 'Day-of reminder' };
+  var EMAIL_STATE = { pending: 'queued', sending: 'sending', sent: 'sent', failed: 'failed' };
   var DESC_MAX = 4000;
 
   // ------------------------------------------------------------------ tiny DOM helpers
@@ -320,7 +335,9 @@
     pill.className = 'state-pill ' + (ev.is_open ? 'is-open' : 'is-closed');
 
     setText('st-total', n(reg.total));
-    setText('st-registered', n(reg.registered));
+    var pend = typeof s.pending_approval === 'number' ? s.pending_approval : reg.registered;
+    setText('st-pending', n(pend));
+    $('tile-pending').classList.toggle('is-alert', (pend || 0) > 0);
     setText('st-confirmed', n(reg.confirmed));
     setText('st-waitlisted', n(reg.waitlisted));
     setText('st-declined', n(reg.declined));
@@ -336,6 +353,11 @@
     setText('st-mail-pending', n(typeof out.pending === 'number' ? out.pending + (out.sending || 0) : null));
     setText('st-mail-failed', n(out.failed));
     $('tile-mail-failed').classList.toggle('is-alert', (out.failed || 0) > 0);
+    var rem = s.reminders || null;
+    setText('st-rem-sent', n(rem ? rem.sent : null));
+    setText('st-rem-note', !rem ? '' : rem.queued ? 'of ' + rem.queued + ' queued' + (rem.failed ? ' · ' + rem.failed + ' failed' : '')
+      : 'Due 10:30 AM, event day');
+    $('tile-reminders').classList.toggle('is-alert', !!(rem && rem.failed));
 
     var cap = ev.capacity, wrap = $('ov-meter-wrap');
     if (typeof cap === 'number' && cap > 0) {
@@ -512,7 +534,8 @@
     function renderHead() {
       clear(headRow);
       opts.cols.forEach(function (c) {
-        var th = h('th', { scope: 'col' });
+        var th = h('th', { scope: 'col', class: c.thClass || null });
+        if (c.head) { th.append(c.head()); headRow.append(th); return; }
         if (sort.key === c.key) th.setAttribute('aria-sort', sort.dir === 'asc' ? 'ascending' : 'descending');
         th.append(h('button', { class: 'th-b', type: 'button', text: c.label, onclick: function () {
           if (sort.key === c.key) sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
@@ -544,6 +567,7 @@
         frag.append(tr);
       });
       body.append(frag);
+      if (opts.after) opts.after(rows);
       var e = $(opts.empty);
       e.hidden = rows.length > 0;
       e.textContent = rows.length ? '' : opts.emptyText();
@@ -579,19 +603,72 @@
     sel.value = g.status;
     return sel;
   }
+
+  // ---- selection ("Approve selected")
+  var selected = {};                     // id -> true
+  function selectedIds() {
+    var have = {};
+    state.guests.forEach(function (g) { have[g.id] = true; });
+    return Object.keys(selected).filter(function (id) { return have[id]; });
+  }
+  function rowCheckbox(g) {
+    var cb = h('input', { type: 'checkbox', class: 'cb-in', 'data-id': g.id,
+      onchange: function () { if (cb.checked) selected[g.id] = true; else delete selected[g.id]; updateBulk(); } });
+    cb.checked = !!selected[g.id];
+    return h('label', { class: 'cb' }, cb, h('span', { class: 'sr', text: 'Select ' + g.full_name }));
+  }
+  function headCheckbox() {
+    var cb = h('input', { type: 'checkbox', class: 'cb-in', id: 'select-all', onchange: function () {
+      guestRows().forEach(function (g) { if (cb.checked) selected[g.id] = true; else delete selected[g.id]; });
+      guestTable.render();
+      updateBulk();
+      var again = $('select-all'); if (again) again.focus();
+    } });
+    return h('label', { class: 'cb' }, cb, h('span', { class: 'sr', text: 'Select all shown guests' }));
+  }
+  function updateBulk() {
+    var ids = selectedIds(), shown = guestRows();
+    var pendingSel = ids.filter(function (id) { return guestById(id) && guestById(id).status !== 'confirmed'; }).length;
+    setText('bulk-count', ids.length ? ids.length + ' selected' : 'None selected');
+    var btn = $('approve-btn');
+    btn.disabled = pendingSel === 0;
+    btn.textContent = pendingSel ? 'Approve selected (' + pendingSel + ')' : 'Approve selected';
+    var all = $('select-all');
+    if (all) {
+      var on = shown.filter(function (g) { return selected[g.id]; }).length;
+      all.checked = shown.length > 0 && on === shown.length;
+      all.indeterminate = on > 0 && on < shown.length;
+    }
+  }
+  function guestById(id) { return state.guests.filter(function (g) { return g.id === id; })[0]; }
+
+  function lastEmailCell(g) {
+    var m = g.last_email;
+    if (!m) return '—';
+    var label = EMAIL_LABEL[m.template] || m.template, st = EMAIL_STATE[m.status] || m.status;
+    var w = h('span', { class: 'td-plain' + (m.status === 'failed' ? ' is-failed' : '') }, label);
+    var frag = document.createDocumentFragment();
+    frag.append(w, h('span', { class: 'td-sub' + (m.status === 'failed' ? ' is-failed' : ''),
+      text: st + (m.at && m.status === 'sent' ? ' · ' + fmtShort(m.at) : '') }));
+    return wrapFrag(frag);
+  }
+
   var guestTable = makeTable({
     table: 'guest-table', empty: 'guest-empty', sort: { key: 'created_at', dir: 'desc' },
     rows: guestRows, rowsTotal: function () { return state.guests.length; },
+    after: function () { updateBulk(); },
     emptyText: function () {
       return state.guests.length ? 'No guests match your search.' : 'No RSVPs yet. They’ll appear here as people register.';
     },
     cols: [
+      { key: '_sel', label: 'Select', head: headCheckbox, thClass: 'th-select', tdClass: 'td-select', cell: rowCheckbox },
       { key: 'full_name', label: 'Name', cell: function (g) { return wrapFrag(stack(g.full_name, g.designation)); } },
       { key: 'company', label: 'Company' },
       { key: 'email', label: 'Email · Phone', cell: function (g) { return wrapFrag(stack(g.email, g.phone, 'td-plain')); } },
       { key: 'diet', label: 'Diet', cell: function (g) { return dietLabel(g.diet); } },
       { key: 'alcohol', label: 'Alcohol', cell: function (g) { return g.alcohol ? 'Yes' : 'No'; } },
       { key: 'status', label: 'Status', sortVal: function (g) { return STATUSES.indexOf(g.status); }, cell: statusSelect },
+      { key: 'last_email', label: 'Last email', sortVal: function (g) { return g.last_email ? g.last_email.template : null; }, cell: lastEmailCell },
       { key: 'source', label: 'Source · Referred by', sortVal: function (g) { return (g.source || '') + ' ' + (g.referred_by_name || ''); },
         cell: function (g) { return wrapFrag(stack(g.source === 'referral' ? 'Referral' : 'Direct', g.referred_by_name ? 'by ' + g.referred_by_name : null, 'td-plain')); } },
       { key: 'created_at', label: 'Registered (IST)', defaultDir: 'desc', tdClass: 'td-muted',
@@ -601,8 +678,10 @@
   });
   function renderGuests() {
     var total = state.guests.length, shown = guestRows().length;
+    var pend = state.guests.filter(function (g) { return g.status === 'registered'; }).length;
     setText('guests-sub', total === 0 ? 'No RSVPs yet.'
-      : (shown === total ? total + (total === 1 ? ' guest' : ' guests') : shown + ' of ' + total + ' guests'));
+      : (shown === total ? total + (total === 1 ? ' guest' : ' guests') : shown + ' of ' + total + ' guests') +
+        (pend ? ' · ' + pend + ' pending approval' : ''));
     guestTable.render();
   }
   var toastTimer = null;
@@ -611,24 +690,148 @@
     t.textContent = msg; t.hidden = false;
     t.classList.toggle('is-error', !!isError);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, isError ? 8000 : 3500);
+    toastTimer = setTimeout(function () { t.hidden = true; }, isError ? 8000 : 4500);
+  }
+  // Re-render the table and put focus back on the control the admin was using.
+  function rerenderGuestsKeepFocus(id, selector) {
+    renderGuests();
+    var el = id && document.querySelector('#guest-table tr[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"] ' + selector);
+    (el || $('guest-search')).focus();
+  }
+
+  // ------------------------------------------------------------------ confirm dialog
+  // confirmDialog({title, desc, notify: bool|null, okLabel}) -> Promise<{ok, notify}>
+  // notify null hides the "Send email" checkbox (nothing would be sent anyway).
+  var dlgState = null;
+  function confirmDialog(o) {
+    var dlg = $('status-dlg');
+    if (dlgState) dlgState.finish(false);
+    setText('dlg-title', o.title);
+    setText('dlg-desc', o.desc);
+    setText('dlg-ok', o.okLabel || 'Confirm');
+    var cb = $('dlg-notify');
+    $('dlg-notify-row').hidden = o.notify === null;
+    cb.checked = o.notify !== false;
+    updateNotifyHint();
+    var opener = document.activeElement;
+    return new Promise(function (resolve) {
+      dlgState = {
+        finish: function (ok) {
+          if (!dlgState) return;
+          var notify = $('dlg-notify-row').hidden ? false : cb.checked;
+          dlgState = null;
+          if (dlg.open) dlg.close();
+          document.body.classList.remove('has-dlg');
+          resolve({ ok: ok, notify: notify, opener: opener });
+        }
+      };
+      document.body.classList.add('has-dlg');
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+      $('dlg-ok').focus();
+    });
+  }
+  function updateNotifyHint() {
+    setText('dlg-notify-hint', $('dlg-notify').checked ? 'The email goes out within a minute.'
+      : 'No email. The status changes quietly.');
+  }
+  function dlgFocusables() {
+    return Array.prototype.filter.call($('status-dlg').querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.disabled && el.offsetParent !== null; });
+  }
+  function initDialog() {
+    var dlg = $('status-dlg');
+    $('dlg-form').addEventListener('submit', function (e) { e.preventDefault(); if (dlgState) dlgState.finish(true); });
+    $('dlg-cancel').addEventListener('click', function () { if (dlgState) dlgState.finish(false); });
+    $('dlg-notify').addEventListener('change', updateNotifyHint);
+    // Esc: the native "cancel" event; handled here so the promise always settles.
+    dlg.addEventListener('cancel', function (e) { e.preventDefault(); if (dlgState) dlgState.finish(false); });
+    dlg.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); if (dlgState) dlgState.finish(false); return; }
+      if (e.key !== 'Tab') return;
+      var f = dlgFocusables(); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !dlg.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !dlg.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    });
+    // A click on the backdrop (outside the panel) cancels.
+    dlg.addEventListener('click', function (e) { if (e.target === dlg && dlgState) dlgState.finish(false); });
+  }
+
+  // ------------------------------------------------------------------ status changes
+  function emailNote(r) {
+    return r && r.email_queued ? ' Email queued.' : (r && r.changed === false ? '' : ' No email sent.');
   }
   async function changeStatus(g, sel) {
     var prev = g.status, next = sel.value;
     if (prev === next) return;
+    var willEmail = !!STATUS_EMAIL[next];
+    var res = await confirmDialog({
+      title: 'Mark ' + g.full_name + ' as ' + STATUS_LABEL[next] + '?',
+      desc: willEmail ? STATUS_EMAIL[next] : 'Moving a guest back to pending doesn’t send an email.',
+      notify: willEmail ? true : null,
+      okLabel: 'Mark as ' + STATUS_LABEL[next]
+    });
+    if (!res.ok) {                                                              // cancelled: put it back
+      sel.value = prev; sel.setAttribute('data-v', prev);
+      sel.focus();
+      return;
+    }
     g.status = next; sel.setAttribute('data-v', next); sel.disabled = true;      // optimistic
+    var ok = false;
     try {
-      var r = await rpc('admin_set_registration_status', { p_id: g.id, p_status: next });
+      var r = await rpc('admin_set_registration_status', { p_id: g.id, p_status: next, p_notify: !!res.notify });
       if (!r || !r.ok) throw new ApiError(400, (r && r.error) === 'not_found' ? 'This guest no longer exists.' : 'The status was rejected.');
       if (r.updated_at) g.updated_at = r.updated_at;
-      toast(g.full_name + ' is now ' + STATUS_LABEL[next].toLowerCase() + '.');
+      if (r.email_queued) g.last_email = { template: STATUS_TEMPLATE[next], status: 'pending', at: null };
+      ok = true;
+      toast(g.full_name + ' is now ' + STATUS_LABEL[next].toLowerCase() + '.' + emailNote(r));
       refreshStats();
     } catch (e) {
       g.status = prev; sel.value = prev; sel.setAttribute('data-v', prev);         // rollback
       toast('Couldn’t update ' + g.full_name + ': ' + e.message, true);
     } finally {
       sel.disabled = false;
-      if (guestStatus) renderGuests();
+      rerenderGuestsKeepFocus(g.id, 'select.status');
+    }
+    return ok;
+  }
+  var STATUS_TEMPLATE = { confirmed: 'approved', waitlisted: 'waitlisted', declined: 'declined' };
+
+  async function approveSelected() {
+    var ids = selectedIds().filter(function (id) { var g = guestById(id); return g && g.status !== 'confirmed'; });
+    if (!ids.length) return;
+    var one = ids.length === 1 ? guestById(ids[0]) : null;
+    var res = await confirmDialog({
+      title: one ? 'Approve ' + one.full_name + '?' : 'Approve ' + ids.length + ' guests?',
+      desc: one ? STATUS_EMAIL.confirmed : 'We’ll email each of them their seat confirmation with a calendar invite.',
+      notify: true,
+      okLabel: one ? 'Approve' : 'Approve ' + ids.length
+    });
+    var btn = $('approve-btn');
+    if (!res.ok) { btn.focus(); return; }
+    btn.disabled = true; btn.classList.add('is-busy');
+    try {
+      var r = await rpc('admin_bulk_set_status', { p_ids: ids, p_status: 'confirmed', p_notify: !!res.notify });
+      if (!r || !r.ok) throw new ApiError(400, 'The request was rejected.');
+      (r.results || []).forEach(function (x) {
+        var g = guestById(x.id);
+        if (!g || !x.ok) return;
+        g.status = 'confirmed';
+        if (x.email_queued) g.last_email = { template: 'approved', status: 'pending', at: null };
+        delete selected[x.id];
+      });
+      var nApproved = (r.updated || 0);
+      toast(nApproved + (nApproved === 1 ? ' guest' : ' guests') + ' approved.' +
+        (r.emails_queued ? ' ' + r.emails_queued + (r.emails_queued === 1 ? ' email' : ' emails') + ' queued.' : ' No emails sent.') +
+        (r.not_found ? ' ' + r.not_found + ' no longer exist.' : ''));
+      refreshStats();
+    } catch (e) {
+      toast('Couldn’t approve the selected guests: ' + e.message, true);
+    } finally {
+      btn.classList.remove('is-busy');
+      renderGuests();
+      btn.focus();
+      if (btn.disabled) $('guest-search').focus();
     }
   }
 
@@ -732,6 +935,9 @@
         email: first + '@' + dom + '.example.com', phone: '+9198' + String(45000000 + i * 137911).slice(0, 8),
         diet: p[3], alcohol: p[4], status: p[5], source: 'direct', referred_by: null, referred_by_name: null,
         referred_by_email: null, friend_name: null, friend_email: null, friend_status: null,
+        reminder_sent_at: null,
+        last_email: { template: p[5] === 'registered' ? 'confirmation' : ({ confirmed: 'approved', waitlisted: 'waitlisted', declined: 'declined' })[p[5]],
+                      status: 'sent', at: new Date(Date.parse(created) + (p[5] === 'registered' ? 60e3 : 30 * 3600e3)).toISOString() },
         created_at: created, updated_at: created };
     });
     function link(refIdx, newIdx) {
@@ -771,7 +977,10 @@
       var rc = function (s) { return refs.filter(function (r) { return r.status === s; }).length; };
       return { slug: SLUG, capacity: event.capacity, is_open: event.is_open,
         seats_taken: c(function (g) { return g.status === 'registered' || g.status === 'confirmed'; }),
+        pending_approval: c(function (g) { return g.status === 'registered'; }),
+        reminders: { queued: 0, sent: 0, pending: 0, failed: 0 },
         registrations: { total: guests.length, registered: c(function (g) { return g.status === 'registered'; }),
+          pending: c(function (g) { return g.status === 'registered'; }),
           confirmed: c(function (g) { return g.status === 'confirmed'; }), waitlisted: c(function (g) { return g.status === 'waitlisted'; }),
           declined: c(function (g) { return g.status === 'declined'; }) },
         diet: { veg: c(function (g) { return live(g) && g.diet === 'veg'; }), non_veg: c(function (g) { return live(g) && g.diet === 'non_veg'; }) },
@@ -779,6 +988,18 @@
         referrals: { total: refs.length, queued: rc('queued'), sent: rc('sent'), opened: rc('opened'),
           registered: rc('registered'), duplicate: rc('duplicate'), failed: rc('failed') },
         outbox: { pending: 2, sending: 0, sent: 31, failed: 0 } };
+    }
+    // Mirrors private.set_status (004_flow.sql): email only when the status changes and notify is on.
+    function demoSetStatus(id, status, notify) {
+      var g = guests.filter(function (x) { return x.id === id; })[0];
+      if (!g) return { ok: false, error: 'not_found' };
+      var prev = g.status;
+      if (prev === status) return { ok: true, id: g.id, status: status, previous_status: prev, changed: false, email_queued: false, updated_at: g.updated_at };
+      g.status = status; g.updated_at = new Date().toISOString();
+      var tpl = ({ confirmed: 'approved', waitlisted: 'waitlisted', declined: 'declined' })[status];
+      var queued = !!(notify && tpl);
+      if (queued) g.last_email = { template: tpl, status: 'pending', at: null };
+      return { ok: true, id: g.id, status: status, previous_status: prev, changed: true, email_queued: queued, updated_at: g.updated_at };
     }
     var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -791,11 +1012,21 @@
         case 'admin_list_registrations': return clone(guests);
         case 'admin_list_referrals': return clone(refs);
         case 'admin_set_registration_status': {
-          var g = guests.filter(function (x) { return x.id === a.p_id; })[0];
           if (STATUSES.indexOf(a.p_status) < 0) return { ok: false, error: 'invalid_input', field: 'status' };
-          if (!g) return { ok: false, error: 'not_found' };
-          g.status = a.p_status; g.updated_at = new Date().toISOString();
-          return { ok: true, id: g.id, status: g.status, updated_at: g.updated_at };
+          return demoSetStatus(a.p_id, a.p_status, a.p_notify !== false);
+        }
+        case 'admin_bulk_set_status': {
+          if (STATUSES.indexOf(a.p_status) < 0) return { ok: false, error: 'invalid_input', field: 'status' };
+          var out = { ok: true, status: a.p_status, requested: 0, updated: 0, unchanged: 0, not_found: 0, emails_queued: 0, results: [] };
+          (a.p_ids || []).filter(function (id, i, arr) { return arr.indexOf(id) === i; }).forEach(function (id) {
+            var r = demoSetStatus(id, a.p_status, a.p_notify !== false);
+            out.requested++;
+            if (!r.ok) { out.not_found++; out.results.push({ id: id, ok: false, error: r.error }); return; }
+            if (r.changed) out.updated++; else out.unchanged++;
+            if (r.email_queued) out.emails_queued++;
+            out.results.push({ id: id, ok: true, changed: r.changed, email_queued: r.email_queued });
+          });
+          return out;
         }
         case 'admin_update_event': {
           var p = a.p_patch || {}, next = clone(event);
@@ -843,6 +1074,8 @@
       });
     });
     $('export-btn').addEventListener('click', exportCsv);
+    $('approve-btn').addEventListener('click', approveSelected);
+    initDialog();
     window.addEventListener('hashchange', function () {
       var t = location.hash.replace('#', '');
       if (!$('screen-dash').hidden && TABS.indexOf(t) >= 0 && $('tab-' + t).getAttribute('aria-selected') !== 'true') selectTab(t, false);

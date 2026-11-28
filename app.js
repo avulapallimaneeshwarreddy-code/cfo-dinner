@@ -716,7 +716,7 @@
     var waitlisted = res.status === 'waitlisted';
     els.successTitle.textContent = waitlisted
       ? 'You\'re on the waitlist, ' + firstName(p.full_name) + '.'
-      : 'You\'re on the list, ' + firstName(p.full_name) + '.';
+      : 'Thanks, ' + firstName(p.full_name) + '. Request received.';
 
     var lede;
     if (res.already_registered) {
@@ -724,7 +724,7 @@
     } else if (waitlisted) {
       lede = 'We\'re at capacity right now. We\'ll let you know as soon as a seat opens up.';
     } else {
-      lede = 'Your seat at The CFO Dinner is reserved. We look forward to hosting you.';
+      lede = 'Seats are confirmed by the Volopay team. We\'ll email you as soon as yours is approved.';
     }
     els.successLede.textContent = lede;
 
@@ -743,8 +743,8 @@
     els.successReferral.hidden = !refText;
 
     els.successNote.textContent = res.already_registered
-      ? 'We\'ve saved your changes. Your original confirmation email from Volopay still applies.'
-      : 'A confirmation email is on its way from Volopay.';
+      ? 'We\'ve saved your changes.'
+      : 'You\'ll get an email shortly confirming we\'ve received your request.';
 
     hide(els.refBadge);
     hide(form);
