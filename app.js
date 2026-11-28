@@ -58,7 +58,14 @@
     metaDate: $('meta-date'),
     metaTime: $('meta-time'),
     metaVenue: $('meta-venue'),
-    metaCity: $('meta-city')
+    metaCity: $('meta-city'),
+    metaMap: $('meta-map'),
+    metaDress: $('meta-dress'),
+    title: $('event-title'),
+    tagline: $('event-tagline'),
+    heroMeta: $('hero-meta'),
+    description: $('event-description'),
+    footerContact: $('footer-contact')
   };
 
   var state = {
@@ -179,27 +186,132 @@
     } catch (e) { return null; }
   }
 
-  function formatTime(d) {
+  function formatClock(d) {
     try {
       return new Intl.DateTimeFormat('en-US', {
         hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ
-      }).format(d) + ' onwards';
+      }).format(d);
     } catch (e) { return null; }
+  }
+
+  function parseDate(iso) {
+    if (!iso) return null;
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function safeHttpUrl(u) {
+    u = trim(u);
+    return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '';
+  }
+
+  // "ITPL Road, Whitefield" + "Whitefield, Bengaluru" -> "ITPL Road, Whitefield, Bengaluru" (no repeated parts).
+  function joinPlace(first, rest) {
+    var out = trim(first);
+    String(rest || '').split(',').forEach(function (part) {
+      part = trim(part);
+      if (part && out.toLowerCase().indexOf(part.toLowerCase()) === -1) out = out ? out + ', ' + part : part;
+    });
+    return out;
+  }
+
+  function isTba(venue) { return /announced|\btba\b|\btbc\b/i.test(venue || ''); }
+
+  // Blank-line separated plain text -> <p> elements (textContent only; single newlines kept via CSS pre-line).
+  function renderParagraphs(container, text) {
+    var parts = String(text).replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)
+      .map(function (s) { return s.replace(/^\s+|\s+$/g, ''); })
+      .filter(function (s) { return s; });
+    if (!parts.length) return;
+    container.textContent = '';
+    parts.forEach(function (s) {
+      var p = document.createElement('p');
+      p.textContent = s;
+      container.appendChild(p);
+    });
+  }
+
+  function renderContact(email, phone) {
+    var el = els.footerContact;
+    if (!el) return;
+    email = trim(email);
+    phone = trim(phone);
+    var okEmail = email && EMAIL_RE.test(email);
+    var okPhone = phone && /^[+\d][\d\s\-().]{5,24}$/.test(phone);
+    if (!okEmail && !okPhone) return;
+    el.textContent = '';
+    el.appendChild(document.createTextNode('Questions? '));
+    if (okEmail) {
+      var a = document.createElement('a');
+      a.href = 'mailto:' + email;
+      a.textContent = email;
+      el.appendChild(a);
+    }
+    if (okEmail && okPhone) el.appendChild(document.createTextNode(' · '));
+    if (okPhone) {
+      var t = document.createElement('a');
+      t.href = 'tel:' + phone.replace(/[^\d+]/g, '');
+      t.textContent = phone;
+      el.appendChild(t);
+    }
+    show(el);
   }
 
   function renderEvent(ev) {
     if (!ev || typeof ev !== 'object') return;
-    if (ev.starts_at) {
-      var d = new Date(ev.starts_at);
-      if (!isNaN(d.getTime())) {
-        var ds = formatDate(d);
-        var ts = formatTime(d);
-        if (ds) els.metaDate.textContent = ds;
-        if (ts) els.metaTime.textContent = ts;
+    var start = parseDate(ev.starts_at);
+    var end = parseDate(ev.ends_at);
+    var ds = start && formatDate(start);
+    var ts = start && formatClock(start);
+    var te = end && start && end > start ? formatClock(end) : null;
+    if (ds) els.metaDate.textContent = ds;
+    if (ts) els.metaTime.textContent = te ? ts + ' – ' + te : ts + ' onwards';
+
+    var name = trim(ev.name);
+    if (name && els.title) els.title.textContent = name;
+    if (trim(ev.tagline) && els.tagline) els.tagline.textContent = trim(ev.tagline);
+    if (trim(ev.description) && els.description) renderParagraphs(els.description, ev.description);
+
+    var venue = trim(ev.venue);
+    var city = trim(ev.city);
+    var address = trim(ev.venue_address);
+    if (venue) els.metaVenue.textContent = venue;
+    if (address || city) els.metaCity.textContent = joinPlace(address, city);
+
+    if (els.metaMap) {
+      var map = safeHttpUrl(ev.map_url);
+      if (!map && venue && !isTba(venue)) {
+        map = 'https://www.google.com/maps/search/?api=1&query=' +
+          encodeURIComponent([venue, address, city].filter(Boolean).join(', '));
+      }
+      if (map) { els.metaMap.href = map; show(els.metaMap); } else { hide(els.metaMap); }
+    }
+
+    if (trim(ev.dress_code) && els.metaDress) els.metaDress.textContent = trim(ev.dress_code);
+
+    if (els.heroMeta && (ds || venue || city)) {
+      var place = venue && !isTba(venue) ? joinPlace(venue, city) : city;
+      var when = [ds, ts].filter(Boolean).join(' · ');
+      els.heroMeta.textContent = '';
+      var a = document.createElement('span');
+      a.textContent = when;
+      els.heroMeta.appendChild(a);
+      if (when && place) {
+        var sep = document.createElement('span');
+        sep.className = 'meta-sep';
+        sep.setAttribute('aria-hidden', 'true');
+        sep.textContent = ' · ';
+        els.heroMeta.appendChild(sep);
+      }
+      if (place) {
+        var b = document.createElement('span');
+        b.className = 'meta-place';
+        b.textContent = place;
+        els.heroMeta.appendChild(b);
       }
     }
-    if (trim(ev.venue)) els.metaVenue.textContent = trim(ev.venue);
-    if (trim(ev.city)) els.metaCity.textContent = trim(ev.city);
+
+    renderContact(ev.contact_email, ev.contact_phone);
 
     if (ev.is_open === false) {
       state.eventClosed = true;
@@ -604,7 +716,7 @@
     var waitlisted = res.status === 'waitlisted';
     els.successTitle.textContent = waitlisted
       ? 'You\'re on the waitlist, ' + firstName(p.full_name) + '.'
-      : 'You\'re on the list, ' + firstName(p.full_name) + '!';
+      : 'You\'re on the list, ' + firstName(p.full_name) + '.';
 
     var lede;
     if (res.already_registered) {
