@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The CFO Dinner · Volopay · Bengaluru</title>
+  <meta name="description" content="An invite-only evening of good food and candid conversation with finance leaders shaping India's growth stories. Hosted by Volopay in Whitefield, Bengaluru on 11 December 2026.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17191D">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Volopay">
+  <meta property="og:title" content="The CFO Dinner · Volopay · Bengaluru">
+  <meta property="og:description" content="An invite-only dinner for finance leaders. Friday, 11 December 2026 · 7:30 PM · Whitefield, Bengaluru.">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="The CFO Dinner · Volopay · Bengaluru">
+  <meta name="twitter:description" content="An invite-only dinner for finance leaders. Friday, 11 December 2026 · 7:30 PM · Whitefield, Bengaluru.">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="page">
+  <div class="bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="https://www.volopay.com/" rel="noopener">
+      <img class="logo" src="logo-web.png" alt="Volopay" width="122" height="28">
+    </a>
+    <span class="topbar-tag">By invitation</span>
+  </header>
+
+  <main class="layout" id="main">
+    <section class="hero" aria-labelledby="event-title">
+      <p class="eyebrow">By invitation · Volopay</p>
+      <h1 class="title" id="event-title">The <span class="accent">CFO</span> Dinner</h1>
+      <p class="lede">An exclusive evening of good food and candid conversation with the finance leaders shaping India's growth stories.</p>
+
+      <ul class="event-meta" aria-label="Event details">
+        <li class="meta-item">
+          <span class="meta-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+          </span>
+          <span class="meta-text">
+            <strong id="meta-date">Friday, 11 December 2026</strong>
+            <small id="meta-time">7:30 PM onwards</small>
+          </span>
+        </li>
+        <li class="meta-item">
+          <span class="meta-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 21.5s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          </span>
+          <span class="meta-text">
+            <strong id="meta-venue">Venue to be announced</strong>
+            <small id="meta-city">Whitefield, Bengaluru</small>
+          </span>
+        </li>
+        <li class="meta-item">
+          <span class="meta-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 2.5h10l-.6 6.2a4.4 4.4 0 0 1-8.8 0L7 2.5z"/><path d="M12 13.2v7.3M8 21.5h8M7.4 6.5h9.2"/></svg>
+          </span>
+          <span class="meta-text">
+            <strong>Dinner &amp; drinks</strong>
+            <small>Smart casual</small>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <div class="card glass" id="card">
+      <div class="ref-badge" id="ref-badge" hidden></div>
+
+      <form class="form" id="rsvp-form" novalidate aria-labelledby="form-title" aria-describedby="form-sub">
+        <h2 class="form-title" id="form-title" tabindex="-1">Reserve your seat</h2>
+        <p class="form-sub" id="form-sub">Seats are limited and confirmed by invitation. It takes under a minute.</p>
+
+        <div class="form-alert alert-info" id="demo-alert" role="status" hidden></div>
+        <div class="form-alert alert-info" id="event-alert" role="status" hidden></div>
+        <div class="form-alert alert-error" id="form-alert" role="alert" tabindex="-1" hidden></div>
+
+        <div class="field">
+          <label class="label" for="full_name">Full name</label>
+          <input class="input" id="full_name" name="full_name" type="text" autocomplete="name" autocapitalize="words" maxlength="120" required>
+          <p class="error-text" id="full_name-error"></p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="label" for="email">Work email</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required>
+            <p class="error-text" id="email-error"></p>
+          </div>
+          <div class="field">
+            <label class="label" for="phone">Phone</label>
+            <input class="input" id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" maxlength="24" required>
+            <p class="error-text" id="phone-error"></p>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="label" for="company">Company</label>
+            <input class="input" id="company" name="company" type="text" autocomplete="organization" maxlength="150" required>
+            <p class="error-text" id="company-error"></p>
+          </div>
+          <div class="field">
+            <label class="label" for="designation">Designation <small>(optional)</small></label>
+            <input class="input" id="designation" name="designation" type="text" autocomplete="organization-title" maxlength="120">
+            <p class="error-text" id="designation-error"></p>
+          </div>
+        </div>
+
+        <div class="field" id="diet-field">
+          <span class="label" id="diet-label">Food preference</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="diet-label" aria-required="true" id="diet-group">
+            <input class="seg-input" type="radio" name="diet" id="diet-veg" value="veg" required>
+            <label class="seg-option" for="diet-veg">Veg</label>
+            <input class="seg-input" type="radio" name="diet" id="diet-non_veg" value="non_veg">
+            <label class="seg-option" for="diet-non_veg">Non-veg</label>
+          </div>
+          <p class="error-text" id="diet-error"></p>
+        </div>
+
+        <div class="field" id="alcohol-field">
+          <span class="label" id="alcohol-label">Would you like alcoholic beverages?</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="alcohol-label" aria-required="true" id="alcohol-group">
+            <input class="seg-input" type="radio" name="alcohol" id="alcohol-yes" value="yes" required>
+            <label class="seg-option" for="alcohol-yes">Yes</label>
+            <input class="seg-input" type="radio" name="alcohol" id="alcohol-no" value="no">
+            <label class="seg-option" for="alcohol-no">No</label>
+          </div>
+          <p class="error-text" id="alcohol-error"></p>
+        </div>
+
+        <div class="friend-box" id="friend-box">
+          <button class="friend-toggle" id="friend-toggle" type="button" aria-expanded="false" aria-controls="friend-fields">
+            <span id="friend-toggle-text">Bring a fellow CFO (optional)</span>
+          </button>
+          <div class="friend-fields" id="friend-fields" hidden>
+            <p class="hint" id="friend-hint">We'll send them a personal invite from Volopay.</p>
+            <div class="field">
+              <label class="label" for="friend_name">Their full name</label>
+              <input class="input" id="friend_name" name="friend_name" type="text" autocomplete="off" autocapitalize="words" maxlength="120" aria-describedby="friend-hint">
+              <p class="error-text" id="friend_name-error"></p>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label class="label" for="friend_email">Their work email</label>
+                <input class="input" id="friend_email" name="friend_email" type="email" autocomplete="off" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254">
+                <p class="error-text" id="friend_email-error"></p>
+              </div>
+              <div class="field">
+                <label class="label" for="friend_phone">Their phone <small>(optional)</small></label>
+                <input class="input" id="friend_phone" name="friend_phone" type="tel" autocomplete="off" inputmode="tel" placeholder="+91 98765 43210" maxlength="24">
+                <p class="error-text" id="friend_phone-error"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" id="consent-field">
+          <label class="checkbox" for="consent">
+            <input type="checkbox" id="consent" name="consent" required>
+            <span>I agree to Volopay storing my details to manage this event and to sending an invite to the colleague I recommend.</span>
+          </label>
+          <p class="error-text" id="consent-error"></p>
+        </div>
+
+        <input class="hp" type="text" name="website" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <button class="btn btn-primary" id="submit-btn" type="submit">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="submit-label">Reserve my seat</span>
+        </button>
+      </form>
+
+      <div class="success" id="success" hidden>
+        <div class="success-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </div>
+        <h2 id="success-title" tabindex="-1">You're on the list!</h2>
+        <p id="success-lede"></p>
+        <ul class="summary" id="summary" aria-label="Your RSVP"></ul>
+        <p id="success-referral" hidden></p>
+        <p class="success-note" id="success-note">A confirmation email is on its way from Volopay.</p>
+        <button class="btn btn-primary" id="edit-btn" type="button">Edit my response</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Hosted by Volopay · An invite-only gathering for finance leaders. Your details are used only to manage this event.</p>
+  </footer>
+</body>
+</html>
